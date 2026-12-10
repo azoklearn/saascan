@@ -6,7 +6,7 @@ export type Plan = {
   cadence: string; renewal: string; videoIdeas: number; roadmap: boolean; popular: boolean;
 };
 
-/** Prix TTC en centimes. scripts/whop-catalogue.mjs crée les mêmes formules sur Whop. */
+/** Prix TTC en centimes, envoyés tels quels à Mollie au paiement puis à chaque renouvellement. */
 export const plans = catalogue as Plan[];
 export const planIds = plans.map((plan) => plan.id) as [PlanId, ...PlanId[]];
 export const defaultPlanId: PlanId = "trimestriel";

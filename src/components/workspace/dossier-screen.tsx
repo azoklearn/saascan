@@ -166,11 +166,11 @@ export function DossierScreen({ token, demoContent }: { token: string; demoConte
     await api("/api/abonnement", { method: "POST", body: JSON.stringify({ token }) });
     setRevision((value) => value + 1);
   });
-  // La redirection vers Whop ou vers la connexion garde le bouton occupé jusqu’au changement de page.
+  // La redirection vers Mollie ou vers la connexion garde le bouton occupé jusqu’au changement de page.
   const reactivate = (formule: PlanId) => run(formule, "reactivate", async () => {
     try {
       const { url } = await api<{ url: string }>("/api/checkout", { method: "POST", body: JSON.stringify({ formule, token, renonciation_retractation: true }) });
-      openCheckout(url, formule, "reactivation");
+      openCheckout(url);
     } catch (cause) {
       if (!(cause instanceof ApiError && cause.status === 401)) throw cause;
       window.location.assign(`/connexion?suite=${encodeURIComponent(`/dossier/${token}`)}`);
@@ -186,7 +186,7 @@ export function DossierScreen({ token, demoContent }: { token: string; demoConte
   if (dossier.refunded_at) return <ProblemScreen message="Ce dossier a été remboursé. Son contenu n’est plus accessible." demo={demo} />;
   if (!dossier.paid_at) {
     if (paymentFailed) return <Preparation title="Le paiement n’a pas abouti." text="Aucun abonnement n’a été créé. Vous pouvez choisir à nouveau votre formule quand vous voulez."><p className="ws-dossier-actions ws-centered"><Link className="ws-button" href="/debloquer">Choisir ma formule</Link></p></Preparation>;
-    return <Preparation title="Nous confirmons votre paiement." text={elapsed > 90_000 ? "La confirmation prend plus de temps que prévu. Gardez cette page ouverte : elle s’actualise dès que Whop confirme le paiement." : "Whop nous transmet la confirmation. Votre dossier s’ouvre juste après et reste ensuite dans votre espace."} />;
+    return <Preparation title="Nous confirmons votre paiement." text={elapsed > 90_000 ? "La confirmation prend plus de temps que prévu. Gardez cette page ouverte : elle s’actualise dès que Mollie confirme le paiement." : "Mollie nous transmet la confirmation. Votre dossier s’ouvre juste après et reste ensuite dans votre espace."} />;
   }
   if (!record.access) return <Shell><EndedScreen busy={action.target === "reactivate" && action.busy !== "cancel" ? action.busy : null} error={errorFor("reactivate")} onReactivate={reactivate} /></Shell>;
   if (!content) {

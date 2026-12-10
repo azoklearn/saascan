@@ -4,7 +4,7 @@ import type { DossierContent, DossierRecord, DossierState, RoadmapPhase, VideoId
 import { findPlan } from "@/config/pricing";
 import { ApiError } from "@/lib/security/config";
 import { databaseError } from "@/lib/security/http";
-import { getWhop, membershipSnapshot } from "@/lib/whop/client";
+import { getMollie, parseMembershipId, subscriptionSnapshot } from "@/lib/mollie/client";
 
 export type DossierRow = DossierState & { id: string; membership_id: string | null; membership_synced_at: string | null };
 
@@ -28,19 +28,21 @@ export function assertContentAccess(dossier: DossierRow) {
   if (dossier.statut !== "pret" || !hasAccess(dossier)) throw new ApiError("Ce dossier n’est pas accessible.", 403, "FORBIDDEN");
 }
 
-/** Relit l’abonnement chez Whop quand l’état connu est ancien, au cas où un webhook manquerait. */
+/** Relit l’abonnement chez Mollie quand l’état connu est ancien, au cas où un webhook manquerait. */
 async function refreshMembership(admin: SupabaseClient, token: string, row: DossierRow): Promise<DossierRow> {
   if (!row.membership_id || !row.paid_at || row.refunded_at) return row;
   const periodOver = !!row.current_period_end && Date.parse(row.current_period_end) < Date.now();
   const stale = Date.now() - Date.parse(row.membership_synced_at ?? "1970-01-01") > membershipRefreshMs;
   if (!stale && !(periodOver && validMembershipStates.includes(row.membership_status ?? ""))) return row;
+  const membership = parseMembershipId(row.membership_id);
+  if (!membership) return row;
   try {
-    const membership = await getWhop().memberships.retrieve({ id: row.membership_id });
-    const { error } = await admin.rpc("sync_membership", { p_dossier_id: row.id, p_membership: membershipSnapshot(membership) });
+    const subscription = await getMollie().subscriptions.get({ customerId: membership.customerId, subscriptionId: membership.subscriptionId });
+    const { error } = await admin.rpc("sync_membership", { p_dossier_id: row.id, p_membership: subscriptionSnapshot(subscription, row.current_period_end) });
     databaseError(error);
     return await findDossier(admin, token);
   } catch {
-    // Whop indisponible : le dernier état connu reste la référence.
+    // Mollie indisponible : le dernier état connu reste la référence.
     return row;
   }
 }

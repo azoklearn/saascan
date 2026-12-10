@@ -67,7 +67,7 @@ export function ScanOffer({ demo, busy, error, notConfigured, selected, onSelect
     {!demo && <label className="scan-consent"><input type="checkbox" checked={waived} onChange={(event) => setWaived(event.target.checked)} /><span>{withdrawalWaiver}</span></label>}
     <button className="scan-button" disabled={busy || (!demo && !waived)} onClick={onCheckout}>{busy ? <><LoaderCircle size={16} className="scan-spinner" /> Ouverture du paiement…</> : demo ? "Ouvrir le dossier de démonstration" : "Continuer"}</button>
     {error && <ScanError>{error}{notConfigured && <> <Link href="/dossier/demo?demo=1">Voir le dossier de démonstration</Link></>}</ScanError>}
-    <p className="scan-offer-note"><LockKeyhole size={12} /> {demo ? "Cette démonstration s’ouvre gratuitement. Aucune carte, aucun paiement." : "Paiement sécurisé par Whop · Votre dossier est préparé dès la confirmation"}</p>
+    <p className="scan-offer-note"><LockKeyhole size={12} /> {demo ? "Cette démonstration s’ouvre gratuitement. Aucune carte, aucun paiement." : "Paiement sécurisé par Mollie · Votre dossier est préparé dès la confirmation"}</p>
     <p className="scan-offer-terms">{!demo && <>En continuant, vous acceptez les <Link href="/cgv">CGV</Link> et le renouvellement automatique de la formule {chosen.label} ({formatCents(chosen.cents)} {chosen.renewal}) jusqu’à sa résiliation. </>}Les idées et le plan sont des pistes à valider auprès de vrais clients.</p>
   </section></ScanShell>;
 }

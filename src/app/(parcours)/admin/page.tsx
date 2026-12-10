@@ -109,6 +109,6 @@ export default async function Page() {
           <span className="scan-admin-dossier-answers">{readableAnswers(dossier.answers)}</span>
         </li>)}</ul>}
     </li>)}</ul>
-    <p className="scan-profil-note">Un dossier est créé quand la page de paiement Whop s’ouvre : « jamais payé » signale un abandon devant le paiement. Le questionnaire terminé est enregistré dès l’affichage de l’offre, avant tout paiement.{' '}Les comptes créés avant le 27 septembre 2026 se sont inscrits avant de répondre : pour eux, l’absence de dossier ne dit rien du questionnaire.{accounts.length > shownAccounts ? ` Seuls les ${shownAccounts} comptes les plus récents sont affichés.` : ""}</p>
+    <p className="scan-profil-note">Un dossier est créé quand la page de paiement Mollie s’ouvre : « jamais payé » signale un abandon devant le paiement. Le questionnaire terminé est enregistré dès l’affichage de l’offre, avant tout paiement.{' '}Les comptes créés avant le 27 septembre 2026 se sont inscrits avant de répondre : pour eux, l’absence de dossier ne dit rien du questionnaire.{accounts.length > shownAccounts ? ` Seuls les ${shownAccounts} comptes les plus récents sont affichés.` : ""}</p>
   </section></ScanShell>;
 }

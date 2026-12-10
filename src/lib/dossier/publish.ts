@@ -6,7 +6,7 @@ import { databaseError } from "@/lib/security/http";
 import { buildDossierContent, buildExtras } from "./content";
 import { ideaContent } from "./library";
 
-/** La base ne réserve la publication qu’après la confirmation du paiement par Whop. */
+/** La base ne réserve la publication qu’après la confirmation du paiement par Mollie. */
 export async function publishDossier(dossierId: string): Promise<void> {
   const admin = createAdminClient();
   const reserved = await admin.rpc("reserve_generation", { p_dossier_id: dossierId });

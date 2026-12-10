@@ -103,7 +103,7 @@ export function OfferScreen() {
     if (demo) { resetDemoDossier(); router.push("/dossier/demo?demo=1"); return; }
     try {
       const { url } = await api<{ url: string }>("/api/checkout", { method: "POST", body: JSON.stringify({ formule, answers: questionnaireAnswers(readLocalAnswers()), renonciation_retractation: true }) });
-      openCheckout(url, formule, "nouveau");
+      openCheckout(url);
     } catch (cause) {
       // Session expirée : reconnexion, puis retour sur l’offre.
       if (cause instanceof ApiError && cause.status === 401) { window.location.assign("/connexion?suite=/debloquer"); return; }

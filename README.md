@@ -1,6 +1,6 @@
 # SaaScan
 
-Application française qui transforme cinq réponses en trois pistes de SaaS, un prompt de construction et un plan sur 30 jours, vendus en abonnement. Next.js 15 App Router, TypeScript, Tailwind CSS, Supabase (comptes et base de données) et Whop. Un compte est demandé avant le questionnaire, avec Google ou avec un email et un mot de passe. Aucun dossier n’est écrit par une IA : les textes sont rédigés à l’avance pour chaque idée et assemblés selon les réponses. Aucun email n’est envoyé.
+Application française qui transforme cinq réponses en trois pistes de SaaS, un prompt de construction et un plan sur 30 jours, vendus en abonnement. Next.js 15 App Router, TypeScript, Tailwind CSS, Supabase (comptes et base de données) et Mollie (paiement et abonnement), hébergée sur Railway. Le questionnaire se fait sans compte ; le compte est demandé ensuite, avec Google ou avec un email et un mot de passe. Aucun dossier n’est écrit par une IA : les textes sont rédigés à l’avance pour chaque idée et assemblés selon les réponses. Aucun email n’est envoyé.
 
 ## Démarrer localement
 
@@ -22,8 +22,8 @@ Pour parcourir tout le parcours sans compte ni paiement : [questionnaire de dém
 2. Le questionnaire : deux écrans d’introduction, puis cinq questions (objectif de revenu au curseur, tranche d’âge, délai de la première vente, temps par jour et aisance avec le contenu). Les identifiants `delai_premier_euro` et `niveau_video` figurent déjà dans la liste autorisée par la base : aucune migration n’est nécessaire. Les réponses restent dans le navigateur ; des pastilles permettent de revenir sur une réponse.
 3. Une animation de calcul se lance sans compte, puis mène à l’écran « Prêt ».
 4. Le compte est alors demandé (`/inscription`) : « Continuer avec Google » ou email et mot de passe, sans email de confirmation. Une personne déjà inscrite passe par `/connexion`, et ses réponses l’attendent au retour. Vient ensuite le choix de la formule : 1 mois à 18,99 €, 3 mois à 29,99 € ou 12 mois à 69,99 €, renouvelés automatiquement.
-5. Au paiement, le serveur vérifie la session, valide les réponses, crée le dossier du compte avec un lien d’accès secret et ouvre la page de paiement Whop.
-6. Le webhook confirme le paiement et publie le dossier et les bonus de la formule en quelques secondes. Au retour de Whop, `/dossier/<lien>` affiche le dossier ; il reste ensuite dans l’espace du compte (`/espace`). La base de données refuse toute publication avant la confirmation du paiement.
+5. Au paiement, le serveur vérifie la session, valide les réponses, crée le dossier du compte avec un lien d’accès secret et ouvre la page de paiement Mollie (premier paiement d’abonnement).
+6. Le webhook Mollie confirme le paiement, ouvre l’abonnement et publie le dossier et les bonus de la formule en quelques secondes. Au retour de Mollie, `/dossier/<lien>` affiche le dossier ; il reste ensuite dans l’espace du compte (`/espace`). La base de données refuse toute publication avant la confirmation du paiement.
 7. Le dossier reste accessible tant que l’abonnement est actif. La personne peut le résilier depuis le dossier ou réactiver un abonnement terminé depuis le même dossier. Avant chaque paiement, elle coche une case qui demande l’accès immédiat au dossier et renonce au droit de rétractation ; aucun remboursement n’est proposé dans le site.
 
 ## Ce qui est inclus
@@ -36,11 +36,10 @@ Pour parcourir tout le parcours sans compte ni paiement : [questionnaire de dém
 - Contenus rédigés à l’avance dans `data/contenus/<idée>.json` : risque, produit, écrans, données et critères du prompt, tâches de construction, 60 idées de vidéos et plan de A à Z en sept phases. `src/lib/dossier/content.ts` les combine avec les cinq réponses : trois idées argumentées qui citent chaque réponse, prompt de 700 à 900 mots adapté au temps, au délai de la première vente, au canal et à l’objectif, plan de six tâches par semaine.
 - Bonus selon la formule : 30 idées de vidéos marketing (3 mois), 60 idées et un plan de A à Z sur douze mois (12 mois).
 - Offre à trois formules définies dans `src/config/plans.json`. Les prix barrés et les pourcentages comparent au même nombre de mois en formule mensuelle ; aucun faux compte à rebours.
-- Abonnements Whop : webhook signé et idempotent, accès lié à l’abonnement, résiliation en fin de période depuis le dossier, renonciation à la rétractation cochée avant chaque paiement.
-- Vercel Web Analytics : visites mesurées sans cookie, lien secret des dossiers masqué, et événement `Checkout Started` (formule, parcours `nouveau` ou `reactivation`) envoyé par le navigateur au moment où la page de paiement Whop s’ouvre.
+- Abonnements Mollie : premier paiement qui crée le mandat, abonnement ouvert par le serveur, webhook idempotent qui relit chaque paiement chez Mollie, accès lié à l’abonnement, résiliation en fin de période depuis le dossier, renonciation à la rétractation cochée avant chaque paiement.
 - Page `/profil` (l’ancienne `/espace` y renvoie) : compte connecté, dossiers payés, état de l’abonnement et résiliation en deux clics, déconnexion.
 - Page `/admin` réservée aux comptes dont `app_metadata.role` vaut `admin` (rôle posé avec la clé service_role, qu’aucun compte ne peut s’attribuer) : nombre d’inscrits, par période et par méthode de connexion, comptes arrivés au paiement, abonnés payants, questionnaires terminés sans achat, inscriptions des quatorze derniers jours et liste des cent comptes les plus récents avec leurs dossiers et leurs réponses. Les autres comptes reçoivent une page introuvable.
-- Whop Pixel (`biz_CNNc2c0v2u6uxe`) recopié sans modification dans le `<head>` de chaque page (`src/app/layout.tsx`) : il suit lui-même les navigations internes, et Whop compte les paiements côté serveur. Ce traceur publicitaire dépose un cookie : son consentement préalable est à prévoir pour les visiteurs européens.
+- Aucun traceur publicitaire ni outil de mesure d’audience : seul le cookie de session du compte est déposé.
 - Dossier : trois idées, copie et export `.md` du prompt, plan à cocher, vidéos et plan de A à Z selon la formule, lien personnel à copier.
 - Neuf migrations PostgreSQL : RLS sur toutes les tables, aucun droit pour les rôles du navigateur, transactions réservées au serveur.
 - Pages de contact, confidentialité, mentions légales et CGV configurables. Les textes légaux sont une base préparatoire à adapter au vendeur réel avant commercialisation.
@@ -59,10 +58,11 @@ Pour parcourir tout le parcours sans compte ni paiement : [questionnaire de dém
    - `supabase/migrations/202609130005_comptes.sql`
    - `supabase/migrations/202609130006_paiements_gratuits.sql`
    - `supabase/migrations/202609270001_questionnaires_termines.sql`
+   - `supabase/migrations/202612100001_paiements_mollie.sql`
 4. Authentication → Sign In / Providers → Email : garder le fournisseur actif et désactiver « Confirm email », puisque le site n’envoie aucun email.
 5. Authentication → URL Configuration : Site URL `https://<domaine>` et Redirect URLs `https://<domaine>/auth/callback` et `http://localhost:3000/auth/callback`.
 
-La troisième migration retire tous les droits des rôles `anon` et `authenticated`, ajoute le lien d’accès et l’email de l’acheteur, et impose la publication après paiement. La quatrième passe aux abonnements : paiements et journal d’événements indépendants du prestataire, formule et état de l’abonnement sur le dossier, tables des vidéos et du plan de A à Z. La cinquième supprime les lots quotidiens de vidéos et accepte 60 idées pour la formule 12 mois. La sixième retire le journal d’envoi et les rappels par email. La septième rattache chaque nouveau dossier et son paiement à un compte, et réserve la réactivation d’un dossier à son compte. La neuvième enregistre les questionnaires terminés avant paiement, pour la page admin. La huitième accepte les paiements à 0 € obtenus avec un code promo Whop de 100 % : ils ouvrent le dossier et ne passent jamais pour un remboursement. Les tables de paiement utilisent des clés `ON DELETE RESTRICT` afin de ne pas effacer l’historique de paiement par cascade.
+La troisième migration retire tous les droits des rôles `anon` et `authenticated`, ajoute le lien d’accès et l’email de l’acheteur, et impose la publication après paiement. La quatrième passe aux abonnements : paiements et journal d’événements indépendants du prestataire, formule et état de l’abonnement sur le dossier, tables des vidéos et du plan de A à Z. La cinquième supprime les lots quotidiens de vidéos et accepte 60 idées pour la formule 12 mois. La sixième retire le journal d’envoi et les rappels par email. La septième rattache chaque nouveau dossier et son paiement à un compte, et réserve la réactivation d’un dossier à son compte. La neuvième enregistre les questionnaires terminés avant paiement, pour la page admin. La huitième accepte les paiements à 0 € (hérités des codes promo Whop) : ils ouvrent le dossier et ne passent jamais pour un remboursement. La dixième passe à Mollie : la fonction qui applique un paiement devient `apply_payment_event` et le profil garde son client Mollie (`mollie_customer_id`). Les tables de paiement utilisent des clés `ON DELETE RESTRICT` afin de ne pas effacer l’historique de paiement par cascade.
 
 ## Configurer la connexion avec Google
 
@@ -84,33 +84,33 @@ Le test vérifie chaque fichier, calcule le prompt pour 256 profils (700 à 900 
 
 Les dossiers déjà publiés gardent le texte de leur publication : une correction s’applique aux dossiers suivants.
 
-## Configurer Whop
+## Configurer Mollie
 
-1. Créer une clé API d’entreprise sur Whop et la placer dans `WHOP_API_KEY`.
-2. Lancer `node scripts/whop-catalogue.mjs`. Le script crée un produit masqué et les trois formules en euros (renouvellement automatique, sans frais initiaux), puis écrit `WHOP_PRODUCT_ID` et `WHOP_PLAN_MENSUEL`, `WHOP_PLAN_TRIMESTRIEL`, `WHOP_PLAN_ANNUEL` dans `.env.local`. Relancé, il retrouve les formules existantes au lieu de les dupliquer. Il n’affiche jamais la clé.
-3. Lancer `node scripts/whop-webhook.mjs https://<domaine>`. Le script crée le webhook vers `/api/webhooks/whop` avec les événements `payment.succeeded`, `membership.activated`, `membership.deactivated`, `membership.cancel_at_period_end_changed`, `refund.created` et `refund.updated`, puis écrit son secret `ws_…` dans `WHOP_WEBHOOK_SECRET` sans l’afficher.
-4. Whop exige une adresse de retour HTTPS : le paiement se teste sur le déploiement Vercel, pas sur `http://localhost`.
-5. Pour le bac à sable, utiliser une clé du bac à sable avec `WHOP_API_URL=https://sandbox-api.whop.com/api/v1`, relancer les deux scripts, puis payer avec la carte de test `4242 4242 4242 4242`.
+1. Dans le Dashboard Mollie, Développeurs → Clés API : copier la clé de test (`test_…`) dans `MOLLIE_API_KEY`. Elle reste côté serveur.
+2. Activer dans le profil Mollie des moyens de paiement qui acceptent les paiements récurrents : carte bancaire, PayPal, SEPA (prélèvement), et éventuellement iDEAL ou Bancontact, dont les renouvellements passent par un prélèvement SEPA. Seuls ces moyens s’affichent sur la page de paiement.
+3. Aucun webhook ni produit n’est à créer dans le Dashboard : chaque paiement et chaque abonnement porte l’adresse `https://<domaine>/api/webhooks/mollie`, tirée de `NEXT_PUBLIC_APP_URL`.
+4. Mollie exige une adresse HTTPS publique pour ses notifications : le paiement se teste sur le déploiement Railway, pas sur `http://localhost`.
+5. En mode test, la page de paiement Mollie laisse choisir l’issue du paiement (payé, échoué, expiré). Passer à la clé `live_…` après le parcours complet et l’activation du compte Mollie.
 
-Après paiement, Whop renvoie vers `/dossier/<lien>`. Le retour navigateur ne débloque rien : seule la confirmation serveur le fait. Chaque webhook vérifie la signature du corps brut, puis relit chez Whop l’état actuel du paiement et de l’abonnement. Les métadonnées du passage en caisse relient le paiement au dossier ; les renouvellements sont rattachés par l’abonnement. Un ancien événement ne rouvre pas un dossier remboursé et un état d’abonnement plus ancien ne remplace pas un état plus récent.
+Le parcours : au passage en caisse, le serveur crée (ou retrouve) le client Mollie du compte, puis un premier paiement `sequenceType: first` au prix de la formule. Mollie renvoie vers `/dossier/<lien>` ; le retour navigateur ne débloque rien, seule la notification le fait. La notification ne porte que l’identifiant du paiement : le serveur le relit chez Mollie avec la clé API, puis ouvre l’abonnement (intervalle de 1, 3 ou 12 mois, premier renouvellement une période après le paiement) avec le mandat créé par ce premier paiement. Si l’ouverture de l’abonnement échoue, le dossier est tout de même publié et la route répond 503 pour que Mollie rappelle plus tard ; l’abonnement déjà créé est retrouvé par ses métadonnées, jamais dupliqué. Les renouvellements arrivent par la même adresse et sont rattachés par l’abonnement. Mollie ne numérote pas ses notifications : l’état relu (paiement, statut, montant remboursé) sert de clé d’idempotence.
 
-Le contenu est accessible quand le premier paiement est confirmé, non remboursé, et que l’abonnement est `active`, `trialing`, `past_due` ou `canceling`. Si un webhook manque, la page du dossier relit l’abonnement chez Whop au plus toutes les dix minutes. La résiliation prend effet en fin de période. Un remboursement accordé depuis Whop ferme l’accès à sa confirmation et annule l’abonnement.
+Le contenu est accessible quand le premier paiement est confirmé, non remboursé, et que l’abonnement est actif ou dans sa dernière période payée. Mollie arrête un abonnement immédiatement : à la résiliation, plus aucun prélèvement n’a lieu et le dossier reste ouvert jusqu’à la date du prochain renouvellement prévu (état `canceling`), puis se ferme. Si une notification manque, la page du dossier relit l’abonnement chez Mollie au plus toutes les dix minutes. Un remboursement ou une contestation de la totalité du premier paiement, faits depuis le Dashboard Mollie, ferment l’accès et arrêtent l’abonnement. Mollie retente lui-même un renouvellement échoué ; s’il abandonne, l’abonnement s’arrête et l’accès se ferme à la fin de la période payée.
 
-Sans `WHOP_API_URL`, le client vise la production. Les informations du vendeur (`LEGAL_COMPANY_NAME`, `LEGAL_COMPANY_ADDRESS`, `LEGAL_COMPANY_REGISTRATION`, `NEXT_PUBLIC_CONTACT_EMAIL`) ne bloquent pas le paiement : tant qu’elles manquent, les pages légales restent en version préparatoire. SaaScan n’envoie aucun rappel avant le renouvellement des formules 3 et 12 mois : vérifier les obligations d’information du vendeur pour les contrats reconduits tacitement (article L215-1 du Code de la consommation).
+Les codes promo de Whop n’ont pas d’équivalent dans l’API Paiements de Mollie. Les informations du vendeur (`LEGAL_COMPANY_NAME`, `LEGAL_COMPANY_ADDRESS`, `LEGAL_COMPANY_REGISTRATION`, `NEXT_PUBLIC_CONTACT_EMAIL`) ne bloquent pas le paiement : tant qu’elles manquent, les pages légales restent en version préparatoire. SaaScan n’envoie aucun rappel avant le renouvellement des formules 3 et 12 mois : vérifier les obligations d’information du vendeur pour les contrats reconduits tacitement (article L215-1 du Code de la consommation).
 
 ## Sans email
 
-SaaScan n’envoie aucun email ; Whop envoie ses propres reçus de paiement. Les dossiers se retrouvent dans l’espace du compte, et leur lien personnel les ouvre aussi sans connexion. Un mot de passe oublié passe par la page contact : l’éditeur vérifie la demande puis définit un nouveau mot de passe avec l’API d’administration Supabase (`auth.admin.updateUserById`) ; la personne peut aussi se connecter avec Google si son compte utilise la même adresse. L’email saisi sur Whop est enregistré dans `dossiers.email` pour retrouver un dossier sur demande.
+SaaScan n’envoie aucun email. Les dossiers se retrouvent dans l’espace du compte, et leur lien personnel les ouvre aussi sans connexion. Un mot de passe oublié passe par la page contact : l’éditeur vérifie la demande puis définit un nouveau mot de passe avec l’API d’administration Supabase (`auth.admin.updateUserById`) ; la personne peut aussi se connecter avec Google si son compte utilise la même adresse. L’email du client Mollie (celui du compte) est enregistré dans `dossiers.email` pour retrouver un dossier sur demande.
 
-## Déployer sur Vercel
+## Déployer sur Railway
 
-1. Importer le dépôt dans Vercel en tant que projet Next.js.
-2. Garder `npm run build` et la sortie Next.js par défaut ; choisir Node 22 ou 24 selon les versions proposées.
-3. Ajouter les variables de `.env.example` dans l’environnement souhaité. Renseigner `NEXT_PUBLIC_APP_URL` avec l’URL HTTPS finale. Les variables `NEXT_PUBLIC_*` sont fixées lors du build : redéployer après leur modification. Activer Web Analytics dans l’onglet Analytics du projet ; les événements personnalisés comme `Checkout Started` dépendent de l’offre Vercel du compte.
-4. Appliquer les migrations à la base de cet environnement, configurer la connexion (email, Google, URLs de redirection), puis créer le webhook Whop avec l’URL finale.
-5. Faire le parcours complet dans le bac à sable Whop : création de compte, questionnaire, paiement, dossier et bonus, espace, tâche cochée, résiliation et réactivation. Passer en production seulement après cette vérification et la finalisation des informations commerciales.
+1. Créer un projet Railway et un service relié au dépôt GitHub. Railway détecte Next.js, lance `npm run build` puis `npm start` (`next start` écoute sur le `PORT` fourni par Railway).
+2. Générer un domaine public (Settings → Networking) et le renseigner dans `NEXT_PUBLIC_APP_URL` (`https://…`).
+3. Ajouter les variables de `.env.example` sur le service. Les variables `NEXT_PUBLIC_*` sont fixées lors du build : redéployer après leur modification.
+4. Appliquer les migrations à la base, configurer la connexion (email, Google, et les URLs de redirection `https://<domaine>/auth/callback` dans Supabase).
+5. Faire le parcours complet avec la clé Mollie de test : création de compte, questionnaire, paiement, dossier et bonus, espace, tâche cochée, résiliation et réactivation. Passer à la clé `live_…` seulement après cette vérification et la finalisation des informations commerciales.
 
-Les environnements preview et production doivent utiliser des bases et clés cohérentes. Ne jamais donner des clés de production à un déploiement de démonstration non maîtrisé.
+Ne jamais donner des clés de production à un déploiement de démonstration non maîtrisé.
 
 ## Vérifications
 
@@ -121,7 +121,7 @@ npm run build
 npm audit
 ```
 
-Les tests de domaine couvrent les réponses invalides, la sélection des idées (y compris quand aucune ne convient), l’assemblage du dossier (trois idées, citations des cinq réponses, prompt de 700 à 900 mots, plan de 24 tâches, bonus de chaque formule), les canaux, les prix par jour et les économies affichées. Les tests de contenus contrôlent les vingt fichiers rédigés. Le test de base démarre PostgreSQL avec PGlite, applique les vraies migrations et exécute `supabase/tests/rls.sql` : comptes et profils, absence d’accès navigateur et de traces d’emails, dossier rattaché au compte au paiement, compte inconnu refusé, publication refusée avant paiement, bonus de la formule 12 mois, renouvellement, résiliation, webhooks dupliqués ou tardifs, remboursement et réactivation réservée au compte propriétaire. Il ne remplace pas un essai de Whop et de Google avec les véritables services.
+Les tests de domaine couvrent les réponses invalides, la sélection des idées (y compris quand aucune ne convient), l’assemblage du dossier (trois idées, citations des cinq réponses, prompt de 700 à 900 mots, plan de 24 tâches, bonus de chaque formule), les canaux, les prix par jour et les économies affichées. Les tests de contenus contrôlent les vingt fichiers rédigés. Le test de base démarre PostgreSQL avec PGlite, applique les vraies migrations et exécute `supabase/tests/rls.sql` : comptes et profils, absence d’accès navigateur et de traces d’emails, dossier rattaché au compte au paiement, compte inconnu refusé, publication refusée avant paiement, bonus de la formule 12 mois, renouvellement, résiliation, webhooks dupliqués ou tardifs, remboursement et réactivation réservée au compte propriétaire. Les tests Mollie vérifient les montants, les intervalles, la date du premier renouvellement et la traduction des états d’abonnement. Ils ne remplacent pas un essai de Mollie et de Google avec les véritables services.
 
 Le protocole de vérification du navigateur est décrit dans `docs/verification.md`.
 
@@ -131,12 +131,13 @@ Le sous-paquet PostCSS de Next.js 15 est remplacé par une version corrigée via
 
 Le nom commercial est **SaaScan**. `src/config/brand.ts` centralise nom, description, URL, couleur et identité du vendeur ; `public/brand/` contient l’icône et les exports du logo (SVG et PNG). Pour changer la couleur, modifier aussi les variables `--accent` de `src/app/globals.css`, `--ws-accent` de `src/components/workspace/workspace.css` et `--scan-accent` de `src/components/workspace/scan-flow.css`. Il s’agit d’un déploiement par marque, pas d’un SaaS multi-entreprises.
 
-`data/ideas.json` reste la source éditoriale des idées. Chaque sélection conserve une copie de son idée pour préserver les anciens dossiers. Pour changer un prix, modifier `src/config/plans.json`, créer la nouvelle formule sur Whop et mettre à jour la variable `WHOP_PLAN_*` correspondante.
+`data/ideas.json` reste la source éditoriale des idées. Chaque sélection conserve une copie de son idée pour préserver les anciens dossiers. Pour changer un prix, modifier `src/config/plans.json`, redéployer : le nouveau prix s’applique aux nouveaux abonnements, les abonnements Mollie déjà ouverts gardent leur montant.
 
 ## Documentation de référence
 
 - [RLS Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security)
 - [Connexion avec Google dans Supabase](https://supabase.com/docs/guides/auth/social-login/auth-google)
 - [Supabase Auth côté serveur avec Next.js](https://supabase.com/docs/guides/auth/server-side/nextjs)
-- [Webhooks Whop](https://docs.whop.com/developer/guides/webhooks)
+- [Paiements récurrents Mollie](https://docs.mollie.com/docs/recurring-payments)
+- [Webhooks Mollie](https://docs.mollie.com/reference/webhooks)
 - [Informations sur la vente à distance](https://www.service-public.fr/particuliers/vosdroits/F10488)

@@ -53,7 +53,7 @@ do $$ begin
   exception when insufficient_privilege then null; end;
   begin perform 1 from public.questionnaires; raise exception 'ÉCHEC : questionnaires terminés lisibles avec une session';
   exception when insufficient_privilege then null; end;
-  begin perform public.apply_whop_event('msg_navigateur', 'payment.succeeded', 'pay_navigateur', now(), gen_random_uuid());
+  begin perform public.apply_payment_event('msg_navigateur', 'payment.succeeded', 'pay_navigateur', now(), gen_random_uuid());
     raise exception 'ÉCHEC : paiement confirmé depuis le navigateur';
   exception when insufficient_privilege then null; end;
 end $$;
@@ -80,14 +80,14 @@ do $$ begin
 end $$;
 
 -- Premier paiement : le dossier s’ouvre, l’abonnement et l’email Whop sont enregistrés.
-select pg_temp.assert_true((public.apply_whop_event('msg_test_paid', 'payment.succeeded', 'pay_test_1', now(), pg_temp.dossier_id('test_lien_acces_dossier_saascan_0123456789a'),
+select pg_temp.assert_true((public.apply_payment_event('msg_test_paid', 'payment.succeeded', 'pay_test_1', now(), pg_temp.dossier_id('test_lien_acces_dossier_saascan_0123456789a'),
   jsonb_build_object('id', 'pay_test_1', 'local_id', pg_temp.pending_payment('test_lien_acces_dossier_saascan_0123456789a'), 'formule', 'annuel',
     'total_cents', 6999, 'refunded_cents', 0, 'paid_at', now(), 'email', 'acheteur@example.invalid'),
   jsonb_build_object('id', 'mem_test_1', 'status', 'active', 'cancel_at_period_end', false, 'current_period_end', now() + interval '365 days', 'formule', 'annuel', 'synced_at', now())) ->> 'first_payment')::boolean,
   'premier paiement signalé pour la publication');
 select pg_temp.assert_true((select paid_at is not null and email = 'acheteur@example.invalid' and membership_status = 'active' and statut = 'brouillon'
   from public.dossiers where access_token = 'test_lien_acces_dossier_saascan_0123456789a'), 'paiement et abonnement confirmés avant la publication');
-select pg_temp.assert_true((public.apply_whop_event('msg_test_paid', 'payment.succeeded', 'pay_test_1', now(), pg_temp.dossier_id('test_lien_acces_dossier_saascan_0123456789a'),
+select pg_temp.assert_true((public.apply_payment_event('msg_test_paid', 'payment.succeeded', 'pay_test_1', now(), pg_temp.dossier_id('test_lien_acces_dossier_saascan_0123456789a'),
   jsonb_build_object('id', 'pay_test_1', 'formule', 'annuel', 'total_cents', 6999, 'refunded_cents', 0)) ->> 'duplicate')::boolean, 'événement répété sans second effet');
 select pg_temp.assert_true((public.reserve_generation(pg_temp.dossier_id('test_lien_acces_dossier_saascan_0123456789a')) -> 'answers' ->> 'objectif_revenu') = '2000', 'publication réservée après paiement');
 do $$ begin
@@ -122,7 +122,7 @@ do $$ begin
 end $$;
 
 -- Renouvellement : nouveau paiement, même dossier, même droit d’accès.
-select public.apply_whop_event('msg_test_renewal', 'payment.succeeded', 'pay_test_2', now(), pg_temp.dossier_id('test_lien_acces_dossier_saascan_0123456789a'),
+select public.apply_payment_event('msg_test_renewal', 'payment.succeeded', 'pay_test_2', now(), pg_temp.dossier_id('test_lien_acces_dossier_saascan_0123456789a'),
   jsonb_build_object('id', 'pay_test_2', 'formule', 'annuel', 'total_cents', 6999, 'refunded_cents', 0, 'paid_at', now() + interval '1 second'));
 select pg_temp.assert_true((select count(*) = 2 and bool_or(renouvellement) from public.payments where dossier_id = pg_temp.dossier_id('test_lien_acces_dossier_saascan_0123456789a') and statut = 'paye'), 'renouvellement enregistré');
 
@@ -132,9 +132,9 @@ select public.sync_membership(pg_temp.dossier_id('test_lien_acces_dossier_saasca
 select pg_temp.assert_true((select cancel_at_period_end and membership_status = 'canceling' from public.dossiers where access_token = 'test_lien_acces_dossier_saascan_0123456789a'), 'résiliation conservée malgré un état plus ancien');
 
 -- Remboursement du premier paiement : accès fermé, jamais rouvert par un succès tardif.
-select pg_temp.assert_true((public.apply_whop_event('msg_test_refund', 'refund.updated', 'rf_test', now(), pg_temp.dossier_id('test_lien_acces_dossier_saascan_0123456789a'),
+select pg_temp.assert_true((public.apply_payment_event('msg_test_refund', 'refund.updated', 'rf_test', now(), pg_temp.dossier_id('test_lien_acces_dossier_saascan_0123456789a'),
   jsonb_build_object('id', 'pay_test_1', 'formule', 'annuel', 'total_cents', 6999, 'refunded_cents', 6999)) ->> 'refund_confirmed')::boolean, 'remboursement signalé pour arrêter l’abonnement');
-select pg_temp.assert_true(not (public.apply_whop_event('msg_test_paid_late', 'payment.succeeded', 'pay_test_1', now(), pg_temp.dossier_id('test_lien_acces_dossier_saascan_0123456789a'),
+select pg_temp.assert_true(not (public.apply_payment_event('msg_test_paid_late', 'payment.succeeded', 'pay_test_1', now(), pg_temp.dossier_id('test_lien_acces_dossier_saascan_0123456789a'),
   jsonb_build_object('id', 'pay_test_1', 'formule', 'annuel', 'total_cents', 6999, 'refunded_cents', 0)) ->> 'refund_confirmed')::boolean, 'remboursement signalé une seule fois');
 select pg_temp.assert_true((select refunded_at is not null from public.dossiers where access_token = 'test_lien_acces_dossier_saascan_0123456789a'), 'remboursement conservé malgré un succès tardif');
 select pg_temp.assert_true((select statut = 'rembourse' from public.payments where provider_payment_id = 'pay_test_1'), 'premier paiement marqué remboursé');
@@ -149,7 +149,7 @@ end $$;
 
 -- Réactivation d’un abonnement terminé, réservée au compte propriétaire : le nouvel abonnement remplace l’ancien.
 select public.start_checkout(pg_temp.answers(), 'deux_lien_acces_dossier_saascan_0123456789b', 'mensuel', 1899, pg_temp.user_id(2));
-select public.apply_whop_event('msg_test_d2_paid', 'payment.succeeded', 'pay_test_d2', now(), pg_temp.dossier_id('deux_lien_acces_dossier_saascan_0123456789b'),
+select public.apply_payment_event('msg_test_d2_paid', 'payment.succeeded', 'pay_test_d2', now(), pg_temp.dossier_id('deux_lien_acces_dossier_saascan_0123456789b'),
   jsonb_build_object('id', 'pay_test_d2', 'local_id', pg_temp.pending_payment('deux_lien_acces_dossier_saascan_0123456789b'), 'formule', 'mensuel', 'total_cents', 1899, 'refunded_cents', 0, 'email', 'deux@example.invalid'),
   jsonb_build_object('id', 'mem_test_d2', 'status', 'canceled', 'current_period_end', now() - interval '1 day', 'formule', 'mensuel', 'synced_at', now()));
 do $$ begin
@@ -158,7 +158,7 @@ do $$ begin
   exception when insufficient_privilege then null; end;
 end $$;
 select public.reopen_checkout(pg_temp.dossier_id('deux_lien_acces_dossier_saascan_0123456789b'), 'trimestriel', 2999, pg_temp.user_id(2));
-select public.apply_whop_event('msg_test_d2_back', 'payment.succeeded', 'pay_test_d2b', now(), pg_temp.dossier_id('deux_lien_acces_dossier_saascan_0123456789b'),
+select public.apply_payment_event('msg_test_d2_back', 'payment.succeeded', 'pay_test_d2b', now(), pg_temp.dossier_id('deux_lien_acces_dossier_saascan_0123456789b'),
   jsonb_build_object('id', 'pay_test_d2b', 'local_id', pg_temp.pending_payment('deux_lien_acces_dossier_saascan_0123456789b'), 'formule', 'trimestriel', 'total_cents', 2999, 'refunded_cents', 0),
   jsonb_build_object('id', 'mem_test_d2b', 'status', 'active', 'current_period_end', now() + interval '90 days', 'formule', 'trimestriel', 'synced_at', now() + interval '1 second'));
 select public.sync_membership(pg_temp.dossier_id('deux_lien_acces_dossier_saascan_0123456789b'), jsonb_build_object('id', 'mem_test_d2', 'status', 'canceled', 'synced_at', now() + interval '2 seconds'));
@@ -167,13 +167,13 @@ select pg_temp.assert_true((select membership_id = 'mem_test_d2b' and membership
 
 -- Code promo de 100 % : un paiement à 0 € ouvre le dossier et ne passe jamais pour un remboursement.
 select public.start_checkout(pg_temp.answers(), 'prom_lien_acces_dossier_saascan_0123456789d', 'trimestriel', 2999, pg_temp.user_id(3));
-select pg_temp.assert_true((public.apply_whop_event('msg_test_promo', 'payment.succeeded', 'pay_test_promo', now(), pg_temp.dossier_id('prom_lien_acces_dossier_saascan_0123456789d'),
+select pg_temp.assert_true((public.apply_payment_event('msg_test_promo', 'payment.succeeded', 'pay_test_promo', now(), pg_temp.dossier_id('prom_lien_acces_dossier_saascan_0123456789d'),
   jsonb_build_object('id', 'pay_test_promo', 'local_id', pg_temp.pending_payment('prom_lien_acces_dossier_saascan_0123456789d'), 'formule', 'trimestriel', 'total_cents', 0, 'refunded_cents', 0, 'paid_at', now()),
   jsonb_build_object('id', 'mem_test_promo', 'status', 'active', 'formule', 'trimestriel', 'synced_at', now())) ->> 'first_payment')::boolean, 'paiement à 0 € signalé pour la publication');
 select pg_temp.assert_true((select paid_at is not null and refunded_at is null from public.dossiers where access_token = 'prom_lien_acces_dossier_saascan_0123456789d')
   and (select statut = 'paye' and montant = 0 from public.payments where provider_payment_id = 'pay_test_promo'), 'dossier ouvert par un code promo, sans remboursement');
 do $$ begin
-  begin perform public.apply_whop_event('msg_test_negatif', 'payment.succeeded', 'pay_test_negatif', now(), pg_temp.dossier_id('prom_lien_acces_dossier_saascan_0123456789d'),
+  begin perform public.apply_payment_event('msg_test_negatif', 'payment.succeeded', 'pay_test_negatif', now(), pg_temp.dossier_id('prom_lien_acces_dossier_saascan_0123456789d'),
     jsonb_build_object('id', 'pay_test_negatif', 'formule', 'trimestriel', 'total_cents', -1, 'refunded_cents', 0));
     raise exception 'ÉCHEC : montant négatif accepté';
   exception when raise_exception then if sqlerrm like 'ÉCHEC%' then raise; end if; end;
